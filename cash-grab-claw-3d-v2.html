@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D Claw Machine</title>
+<style>
+  :root{--bg:#0d0a14;--panel:#171122;--text:#f7efff;--muted:#b9a8d6;--pink:#ff5ec4;--blue:#72c3ff;--gold:#ffd46f;--border:rgba(255,255,255,.12);--shadow:0 24px 60px rgba(0,0,0,.45)}
+  [data-theme="light"]{--bg:#f7f2fb;--panel:#ffffff;--text:#241734;--muted:#6f5d84;--border:rgba(92,73,145,.14);--shadow:0 18px 45px rgba(60,30,90,.14)}
+  *{box-sizing:border-box} html,body{margin:0;height:100%;overflow:hidden} body{font-family:system-ui,sans-serif;background:radial-gradient(circle at top left, rgba(255,94,196,.16), transparent 26%),radial-gradient(circle at top right, rgba(114,195,255,.16), transparent 26%),var(--bg);color:var(--text)}
+  button,input,textarea{font:inherit;color:inherit} .app{height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:16px}
+  .main,.side{background:color-mix(in srgb, var(--panel) 92%, transparent);border:1px solid var(--border);border-radius:28px;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+  .main{position:relative;overflow:hidden} .side{padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+  .topbar{position:absolute;left:18px;right:18px;top:18px;z-index:10;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;pointer-events:none}
+  .topbar .left,.topbar .right{pointer-events:auto}.brand{display:flex;gap:12px;align-items:center}.badge{width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,var(--pink),var(--blue));display:grid;place-items:center;box-shadow:0 10px 30px rgba(255,94,196,.16)}
+  .title{font-size:clamp(24px,3vw,38px);font-weight:950;line-height:1}.sub{color:var(--muted);font-size:13px;max-width:720px;margin-top:4px}.btn{border:0;border-radius:999px;padding:11px 15px;font-weight:800;cursor:pointer;background:linear-gradient(135deg,var(--pink),var(--blue));color:#fff;box-shadow:0 10px 28px rgba(255,94,196,.16)}
+  .btn.secondary{background:color-mix(in srgb, var(--panel) 88%, transparent);border:1px solid var(--border);color:var(--text)} .gear{width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:color-mix(in srgb, var(--panel) 88%, transparent);cursor:pointer}
+  .stage{position:absolute;inset:0;perspective:1800px;overflow:hidden;background:
+    radial-gradient(circle at 50% 20%, rgba(255,255,255,.18), transparent 28%),
+    linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 20%),
+    linear-gradient(180deg, #4f3574 0%, #2d2045 32%, #171122 65%, #0d0a14 100%)}
+  .machine{position:absolute;inset:42px 38px 34px 38px;transform-style:preserve-3d;transform:rotateX(7deg)}
+  .cabinet{position:absolute;inset:0;border-radius:28px;border:16px solid #cbbfd7;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1),0 35px 60px rgba(0,0,0,.2);background:linear-gradient(135deg, rgba(255,94,196,.12), rgba(114,195,255,.08));}
+  .cabinet::before,.cabinet::after{content:"";position:absolute;top:-16px;bottom:-16px;width:18px;background:linear-gradient(180deg,#dfd5eb,#8f809f)} .cabinet::before{left:-16px;border-radius:22px 0 0 22px}.cabinet::after{right:-16px;border-radius:0 22px 22px 0}
+  .glass{position:absolute;inset:18px;border-radius:18px;background:linear-gradient(135deg, rgba(190,240,255,.22), rgba(255,255,255,.05) 44%, rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.15);overflow:hidden}
+  .glass::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg, transparent 0 39%, rgba(255,255,255,.18) 43%, transparent 47%);opacity:.75;pointer-events:none}
+  .header{position:absolute;left:26px;right:26px;top:26px;height:74px;border-radius:18px;background:linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:space-between;padding:0 16px;transform:translateZ(25px)}
+  .led{width:13px;height:13px;border-radius:50%;background:var(--gold);box-shadow:0 0 20px var(--gold),0 0 36px rgba(255,212,111,.35)} .header .name{font-weight:900;letter-spacing:.14em;font-size:12px;text-transform:uppercase}
+  .gantry{position:absolute;left:0;right:0;top:116px;height:96px;transform:translateZ(25px)} .rail{position:absolute;left:44px;right:44px;top:24px;height:12px;border-radius:999px;background:linear-gradient(180deg,#9bacbf,#60748c);box-shadow:inset 0 2px 0 rgba(255,255,255,.15), inset 0 -2px 0 rgba(0,0,0,.25)}
+  .sideBlock{position:absolute;top:8px;width:38px;height:54px;border-radius:12px;background:linear-gradient(180deg,#8e9caf,#506174)} .sideBlock.left{left:28px}.sideBlock.right{right:28px}
+  .carriage{position:absolute;top:0;left:50%;transform:translateX(-50%);width:150px;height:92px;transition:left 1.1s cubic-bezier(.2,.8,.2,1),top .35s ease}
+  .carriage .beam{position:absolute;left:0;right:0;top:14px;height:18px;border-radius:999px;background:linear-gradient(180deg,#ffe6f4,#de8bc2);box-shadow:inset 0 2px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.12)}
+  .carriage .hang{position:absolute;left:50%;top:24px;width:6px;height:56px;transform:translateX(-50%);background:linear-gradient(180deg,#a3b4c8,#50657d)}
+  .claw{position:absolute;left:50%;top:72px;width:118px;height:90px;transform:translateX(-50%);filter:drop-shadow(0 12px 22px rgba(0,0,0,.32));transform-style:preserve-3d;transition:transform .25s ease}
+  .hub{position:absolute;left:50%;top:0;width:38px;height:38px;border-radius:50%;transform:translateX(-50%);background:radial-gradient(circle at 30% 30%, #fff, #d4e4ff 30%, #7b94b4 70%, #46566d 100%)}
+  .arm{position:absolute;top:16px;width:22px;height:54px;border-radius:999px;background:linear-gradient(180deg,#d4e0ec,#6f849d);transform-origin:top center;transition:transform .2s ease}
+  .arm.left{left:36px;transform:rotate(22deg)} .arm.mid{left:48px;transform:rotate(0deg)} .arm.right{right:36px;transform:rotate(-22deg)}
+  .finger{position:absolute;bottom:-6px;width:16px;height:36px;border-radius:10px 10px 18px 18px;background:linear-gradient(180deg,#f7fbff,#98aeca)}
+  .arm.left .finger{left:0;transform:rotate(-22deg)} .arm.mid .finger{left:3px}.arm.right .finger{right:0;transform:rotate(22deg)}
+  .pit{position:absolute;left:24px;right:24px;bottom:24px;top:220px;transform-style:preserve-3d;transform:translateZ(14px)}
+  .floor{position:absolute;inset:0;border-radius:22px;background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0));overflow:hidden} .floor::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, transparent 1px 78px),repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 78px);opacity:.33}
+  .backwall{position:absolute;left:16px;right:16px;top:16px;height:26%;border-radius:18px;background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);transform:translateZ(-18px)}
+  .prizes{position:absolute;inset:0;transform-style:preserve-3d}
+  .prize{position:absolute;width:112px;height:112px;border-radius:22px;background:linear-gradient(145deg,#352446,#211532 70%,#120d1f 100%);border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 14px 22px rgba(255,255,255,.08), inset 0 -12px 18px rgba(0,0,0,.35), 0 20px 30px rgba(0,0,0,.22);display:grid;place-items:center;padding:10px;text-align:center;user-select:none;transform-style:preserve-3d;transition:transform .35s ease,opacity .35s ease,filter .35s ease}
+  .prize::before{content:"";position:absolute;left:8px;right:8px;top:8px;height:18px;border-radius:999px;background:linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0));opacity:.7}
+  .prize::after{content:"";position:absolute;inset:auto 10px 10px 10px;height:8px;border-radius:999px;background:linear-gradient(90deg,var(--pink),var(--blue));opacity:.75;filter:blur(1px)}
+  .ball{font-size:36px;line-height:1;filter:drop-shadow(0 8px 14px rgba(0,0,0,.28))} .name{font-size:14px;font-weight:900;line-height:1.05;margin-top:8px;text-shadow:0 2px 10px rgba(0,0,0,.35)} .amt{display:block;color:var(--gold);font-weight:900;font-size:12px;margin-top:6px}
+  .prize.selected{outline:2px solid var(--gold);transform:translateZ(26px) translateY(-8px) scale(1.08)} .prize.opening{animation:openPrize .95s ease forwards}
+  @keyframes openPrize{0%{transform:translateY(0) scale(1) rotateY(0)}35%{transform:translateY(-10px) scale(1.12) rotateY(8deg)}65%{transform:translateY(-2px) scale(.92) rotateY(-12deg)}100%{transform:translateY(0) scale(.78) rotateY(0);opacity:.1;filter:blur(2px)}}
+  .loot{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;pointer-events:none}.lootCard{min-width:280px;max-width:min(92%,540px);padding:16px 18px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 30px rgba(0,0,0,.22);backdrop-filter:blur(8px)}
+  .lootCard strong{display:block;font-size:18px;margin-bottom:4px}.lootCard span{color:var(--muted)}
+  .side{padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto}.gearRow{display:flex;align-items:center;justify-content:space-between;gap:10px}.gearRow .left{display:flex;align-items:center;gap:10px}
+  .gear{width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:color-mix(in srgb, var(--panel) 88%, transparent);cursor:pointer}.nav{display:flex;gap:10px;flex-wrap:wrap}.pill{border:1px solid var(--border);background:color-mix(in srgb, var(--panel) 88%, transparent);color:var(--text);border-radius:999px;padding:10px 14px;font-weight:800;cursor:pointer}.pill.active{background:linear-gradient(135deg,var(--pink),var(--blue));color:#fff;border-color:transparent}
+  .panel{background:color-mix(in srgb, var(--panel2) 86%, transparent);border:1px solid var(--border);border-radius:22px;padding:14px;display:grid;gap:12px}.panel h3{margin:0;font-size:18px}.muted{color:var(--muted);font-size:14px}
+  .field{display:grid;gap:6px}.field input,.field textarea{width:100%;border-radius:16px;border:1px solid var(--border);background:color-mix(in srgb, var(--panel) 92%, transparent);padding:12px;color:var(--text)} .field textarea{min-height:170px;resize:vertical}
+  .history{display:grid;gap:8px;max-height:220px;overflow:auto}.log{padding:10px 12px;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.04);font-size:14px}.hidden{display:none !important}.small{font-size:12px;color:var(--muted)}
+  @media (max-width:1100px){.app{grid-template-columns:1fr}.side{position:absolute;top:16px;right:16px;bottom:16px;width:min(92vw,360px);z-index:20;display:none}.side.open{display:flex}.machine{inset:30px 18px 24px 18px}.stage{height:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="main">
+    <div class="topbar">
+      <div class="left">
+        <div class="brand">
+          <div class="badge">🎡</div>
+          <div>
+            <div class="title">3D Claw Machine</div>
+            <div class="sub">Animated cabinet, random picks, customizable contents, and a built-in settings drawer.</div>
+          </div>
+        </div>
+      </div>
+      <div class="right" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="pickBtn">Pick a prize</button>
+        <button class="btn secondary" id="toggleSettings">Show settings</button>
+        <button class="gear" id="themeCog" title="Dark / Light">⚙️</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="machine">
+        <div class="cabinet">
+          <div class="glass">
+            <div class="header"><div class="name">CASH GRAB</div><div class="led"></div><div class="name" id="cabTitle">CLAW GAME</div></div>
+            <div class="gantry">
+              <div class="sideBlock left"></div><div class="sideBlock right"></div><div class="rail"></div>
+              <div class="carriage" id="carriage"><div class="beam"></div><div class="hang"></div>
+                <div class="claw"><div class="hub"></div><div class="arm left"><div class="finger"></div></div><div class="arm mid"><div class="finger"></div></div><div class="arm right"><div class="finger"></div></div></div>
+              </div>
+            </div>
+            <div class="pit"><div class="floor"></div><div class="backwall"></div><div class="prizes" id="prizes"></div></div>
+            <div class="loot"><div class="lootCard" id="result"><strong>Ready</strong><span>Click pick a prize and the machine will animate to a random item.</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side hidden" id="settingsPanel">
+    <div class="gearRow">
+      <div class="left"><strong>Customization</strong></div>
+      <button class="gear" id="themeCog2" title="Dark / Light">⚙️</button>
+    </div>
+    <div class="nav">
+      <button class="pill active" data-tab="items">Items</button>
+      <button class="pill" data-tab="layout">GitHub</button>
+      <button class="pill" data-tab="history">History</button>
+    </div>
+    <div class="panel" id="tab-items">
+      <h3>Customize inside items</h3>
+      <div class="muted">One item per line in this format: <strong>Name|Amount|Shape</strong>. Shapes: <strong>pig</strong>, <strong>L</strong>, <strong>money</strong>.</div>
+      <div class="field"><label>Items<textarea id="items">Piggy Bank|1|pig
+Lost L|2|L
+Money Bag|3|money
+Pink Pig|5|pig
+Blue L|8|L
+Dollar Orb|10|money
+Queen Pig|12|pig
+Lucky L|15|L
+Money Pig|20|pig
+Cash Ball|25|money</textarea></label></div>
+      <div class="field"><label>Open text<input id="openText" value="Opening item..." /></label></div>
+      <div class="field"><label>Reveal text<input id="revealText" value="Inside this item was" /></label></div>
+      <button class="btn" id="applyBtn">Apply custom items</button>
+      <div class="small">For GitHub Pages, keep this as <strong>index.html</strong> in the repo root.</div>
+    </div>
+    <div class="panel hidden" id="tab-layout">
+      <h3>How to use on GitHub</h3>
+      <div class="muted">1) Put this file in your repo as <strong>index.html</strong>. 2) Turn on GitHub Pages. 3) Use the published URL in OBS.</div>
+      <div class="small">This is designed to be a pure front-end app, so it works without a backend.</div>
+    </div>
+    <div class="panel hidden" id="tab-history"><h3>History</h3><div class="history" id="history"></div></div>
+  </aside>
+</div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const state={theme:localStorage.getItem('theme')||'dark', items:[], selected:-1, busy:false};
+const historyEl=$('#history');
+function addHistory(t){const d=document.createElement('div');d.className='log';d.textContent=t;historyEl.prepend(d);if(historyEl.children.length>10)historyEl.removeChild(historyEl.lastChild)}
+function applyTheme(){document.documentElement.setAttribute('data-theme',state.theme);localStorage.setItem('theme',state.theme)}
+function toggleTheme(){state.theme=state.theme==='dark'?'light':'dark';applyTheme();addHistory('Theme switched to '+state.theme)}
+function parseItems(){return $('#items').value.split('\n').map(l=>l.trim()).filter(Boolean).map(line=>{const [name,amt,shape]=line.split('|').map(v=>v.trim());return {name,amt:+amt||0,shape:(shape||'money').toLowerCase()}}).filter(x=>x.name)}
+function ball(shape){return shape==='pig'?'🐷':shape==='l'?'L':'$'}
+function layoutItems(){const p=$('#prizes');p.innerHTML='';const cols=window.innerWidth>1100?4:3;const rows=Math.ceil(state.items.length/cols);const pit=document.querySelector('.pit');const pitW=pit.clientWidth-60,pitH=pit.clientHeight-250;const cellW=pitW/cols,cellH=pitH/Math.max(rows,1);state.items.forEach((it,i)=>{const col=i%cols,row=Math.floor(i/cols);const el=document.createElement('div');el.className='prize'+(i===state.selected?' selected':'');const x=18+col*cellW+10+(i%2?8:-4),y=16+row*cellH+10+(i%3?6:-6);el.style.left=x+'px';el.style.top=y+'px';el.style.width=Math.max(92,cellW-26)+'px';el.style.height=Math.max(92,cellH-26)+'px';el.style.transform='translateZ(' + (i%4===0?14:0) + 'px) rotate(' + ((i%2?1:-1)*(i%6+1)) + 'deg)';el.innerHTML='<div><div class="ball">'+ball(it.shape)+'</div><div class="name">'+it.name+'</div><span class="amt">'+it.amt+' subs</span></div>';p.appendChild(el)})}
+function moveClaw(index){const cols=window.innerWidth>1100?4:3;const col=index%cols;const x=[14,38,62,86][col]||50;const c=$('#carriage');c.style.left=x+'%';c.style.top='6px';setTimeout(()=>c.style.top='0px',420)}
+function pick(){if(state.busy||!state.items.length)return;state.busy=true;state.selected=Math.floor(Math.random()*state.items.length);const item=state.items[state.selected];layoutItems();moveClaw(state.selected);$('#result').innerHTML='<strong>' + $('#openText').value + '</strong><br><span>Targeting '+item.name+'...</span>';addHistory('Picked '+item.name+' ('+item.shape+')');setTimeout(()=>{const prize=document.querySelectorAll('.prize')[state.selected];if(prize){prize.classList.add('opening');setTimeout(()=>prize.classList.remove('opening'),950)}$('#result').innerHTML='<strong>'+$('#revealText').value+'</strong><br><br><strong>'+item.name+'</strong> opened and revealed <strong>'+item.amt+' subs</strong>.';addHistory('Revealed '+item.amt+' subs from '+item.name);state.busy=false},900)}
+function applyItems(){state.items=parseItems();state.selected=-1;layoutItems();addHistory('Custom items applied')}
+function toggleSettings(){const p=$('#settingsPanel');p.classList.toggle('hidden');p.classList.toggle('open');$('#toggleSettings').textContent=p.classList.contains('hidden')?'Show settings':'Hide settings'}
+function setTab(tab){$$('.pill').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$('#tab-items').classList.toggle('hidden',tab!=='items');$('#tab-layout').classList.toggle('hidden',tab!=='layout');$('#tab-history').classList.toggle('hidden',tab!=='history')}
+$('#themeCog').onclick=toggleTheme;$('#themeCog2').onclick=toggleTheme;$('#pickBtn').onclick=pick;$('#toggleSettings').onclick=toggleSettings;$('#applyBtn').onclick=applyItems;$$('.pill').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));$('#items').addEventListener('input',()=>{state.items=parseItems();layoutItems()});window.addEventListener('resize',layoutItems);applyTheme();state.items=parseItems();layoutItems();addHistory('App loaded');
+</script>
+</body>
+</html>
